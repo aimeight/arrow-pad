@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>矢印パッド</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      margin: 0; padding: 16px;
+      background: #f2f2f7; color: #1c1c1e;
+      display: flex; flex-direction: column;
+      height: 100dvh; max-width: 520px; margin: 0 auto;
+    }
+    .display-wrap {
+      flex: 1; display: flex; flex-direction: column;
+      background: #fff; border-radius: 14px; padding: 14px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      min-height: 120px;
+    }
+    #display {
+      flex: 1; font-size: 28px; line-height: 1.4;
+      word-break: break-all; overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .placeholder { color: #aeaeb2; font-size: 16px; }
+    .meta {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 8px; font-size: 13px; color: #8e8e93;
+    }
+    .actions {
+      display: grid; grid-template-columns: 2fr 1fr 1fr 1fr;
+      gap: 8px; margin: 14px 0;
+    }
+    .pad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(2, 76px);
+      gap: 10px;
+      padding-bottom: env(safe-area-inset-bottom, 12px);
+    }
+    button {
+      border: none; border-radius: 14px;
+      font-weight: 600; cursor: pointer;
+      touch-action: manipulation;
+      user-select: none; -webkit-user-select: none;
+      transition: transform 0.05s, background 0.1s;
+    }
+    button:active { transform: scale(0.95); }
+
+    .btn-copy { background: #007aff; color: #fff; font-size: 16px; padding: 12px; }
+    .btn-sub { background: #e5e5ea; color: #1c1c1e; font-size: 15px; padding: 12px; }
+    .btn-danger { background: #ff3b30; color: #fff; font-size: 15px; padding: 12px; }
+
+    .arrow-btn {
+      background: #fff; color: #1c1c1e; font-size: 32px;
+      box-shadow: 0 3px 0 #d1d1d6;
+    }
+    .arrow-btn:active {
+      background: #e5e5ea; box-shadow: 0 1px 0 #d1d1d6;
+      transform: translateY(2px);
+    }
+    .up    { grid-column: 2; grid-row: 1; }
+    .left  { grid-column: 1; grid-row: 2; }
+    .down  { grid-column: 2; grid-row: 2; }
+    .right { grid-column: 3; grid-row: 2; }
+  </style>
+</head>
+<body>
+
+  <div class="display-wrap">
+    <div id="display"><span class="placeholder">下のボタンまたはWASDキーで入力</span></div>
+    <div class="meta">
+      <span id="status"></span>
+      <span id="count">0文字</span>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn-copy" id="copyBtn">コピー</button>
+    <button class="btn-sub" id="bsBtn">⌫</button>
+    <button class="btn-sub" id="nlBtn">改行</button>
+    <button class="btn-danger" id="clearBtn">全消去</button>
+  </div>
+
+  <div class="pad">
+    <button class="arrow-btn up" data-char="↑">↑</button>
+    <button class="arrow-btn left" data-char="←">←</button>
+    <button class="arrow-btn down" data-char="↓">↓</button>
+    <button class="arrow-btn right" data-char="→">→</button>
+  </div>
+
+  <script>
+    let text = '';
+    const display = document.getElementById('display');
+    const count = document.getElementById('count');
+    const status = document.getElementById('status');
+
+    function render() {
+      if (text.length === 0) {
+        display.innerHTML = '<span class="placeholder">下のボタンまたはWASDキーで入力</span>';
+      } else {
+        display.textContent = text;
+        display.scrollTop = display.scrollHeight;
+      }
+      count.textContent = [...text.replace(/\n/g, '')].length + '文字';
+    }
+
+    function addChar(ch) {
+      text += ch;
+      render();
+    }
+
+    function backspace() {
+      const chars = [...text];
+      chars.pop();
+      text = chars.join('');
+      render();
+    }
+
+    function showStatus(msg) {
+      status.textContent = msg;
+      setTimeout(() => { if (status.textContent === msg) status.textContent = ''; }, 1500);
+    }
+
+    // 画面ボタン操作
+    document.querySelectorAll('.arrow-btn').forEach(btn => {
+      btn.addEventListener('click', () => addChar(btn.dataset.char));
+    });
+
+    document.getElementById('bsBtn').addEventListener('click', backspace);
+    document.getElementById('nlBtn').addEventListener('click', () => addChar('\n'));
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      text = '';
+      render();
+    });
+
+    // コピー（iOSのdata URL環境でも動くフォールバック付き）
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+      if (!text) return;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const tmp = document.createElement('textarea');
+          tmp.value = text;
+          tmp.style.position = 'fixed';
+          tmp.style.opacity = '0';
+          document.body.appendChild(tmp);
+          tmp.focus();
+          tmp.select();
+          tmp.setSelectionRange(0, tmp.value.length);
+          document.execCommand('copy');
+          document.body.removeChild(tmp);
+        }
+        showStatus('コピーしました');
+      } catch {
+        showStatus('コピーに失敗しました');
+      }
+    });
+
+    // PC / 外付けキーボードのWASD・矢印キーにも同時対応
+    const keyMap = {
+      w: '↑', a: '←', s: '↓', d: '→',
+      W: '↑', A: '←', S: '↓', D: '→',
+      ArrowUp: '↑', ArrowLeft: '←', ArrowDown: '↓', ArrowRight: '→'
+    };
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (keyMap[e.key]) {
+        e.preventDefault();
+        addChar(keyMap[e.key]);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        backspace();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        addChar('\n');
+      }
+    });
+  </script>
+</body>
+</html>
